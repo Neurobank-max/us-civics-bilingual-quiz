@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>US Civics — Bilingual Quiz (Citizenship Edition)</title>
+  <link rel="stylesheet" href="../src/styles.css">
+</head>
+<body>
+  <div class="app" role="application" aria-label="US Civics — Bilingual Quiz">
+    <header id="app-header">
+      <div class="brand">
+        <h1 class="title">US Civics — Bilingual Quiz</h1>
+        <p class="subtitle">
+          Ciudadanía de EE. UU. · Preguntas en inglés y español ·
+          <span id="today"></span>
+        </p>
+      </div>
+      <div class="meta">
+        <span class="badge">Progreso: <strong id="progress">0/100</strong></span>
+        <span class="badge">Puntaje: <strong id="score">0</strong></span>
+        <span class="badge">Correctas: <strong id="hits">0</strong></span>
+        <span class="badge">Fallos: <strong id="miss">0</strong></span>
+      </div>
+    </header>
+
+    <!-- Pantalla de bienvenida -->
+    <section id="screen-welcome" class="screen">
+      <div class="panel hero">
+        <div>
+          <h2>Prepárate para el examen cívico 🇺🇸</h2>
+          <p>
+            Responde todas las preguntas de ciudadanía.
+            <strong>Aprobado</strong> solo si aciertas <em>todas</em>.
+            Puedes reiniciar cuando quieras.
+          </p>
+        </div>
+        <div class="controls">
+          <button id="btn-start" class="primary">Comenzar</button>
+          <button id="btn-how" class="ghost">Cómo jugar</button>
+        </div>
+        <div id="howto" class="hint" style="display:none">
+          Elige una de las 4 opciones. Verás la versión en inglés y su traducción al español.
+          Usa “Siguiente” para continuar. Al final, verás
+          <span class="pass">APROBADO</span> si todas son correctas,
+          o <span class="fail">DESAPROBADO</span> si fallas alguna.
+        </div>
+      </div>
+    </section>
+
+    <!-- Pantalla de juego -->
+    <section id="screen-game" class="screen" style="display:none">
+      <div class="row">
+        <div class="panel">
+          <div class="category" id="category">—</div>
+          <h2 class="question" id="q_en">Question in English…</h2>
+          <div class="q-es" id="q_es">Pregunta en español…</div>
+
+          <div class="options" id="options"></div>
+
+          <div class="controls" style="margin-top:12px">
+            <button id="btn-next" class="primary" disabled>Siguiente ➜</button>
+            <button id="btn-restart-top" class="ghost">Reiniciar</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="status" style="margin-bottom:12px">
+            <div class="card"><div class="title-sm">Pregunta</div><div class="value" id="idx">1</div></div>
+            <div class="card"><div class="title-sm">Correctas</div><div class="value" id="hits2">0</div></div>
+            <div class="card"><div class="title-sm">Fallos</div><div class="value" id="miss2">0</div></div>
+            <div class="card"><div class="title-sm">Total</div><div class="value" id="total">100</div></div>
+          </div>
+          <p class="subtitle">
+            Solo <strong>APROBADO</strong> si contestas <em>todo</em> correctamente.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pantalla de resultados -->
+    <section id="screen-result" class="screen" style="display:none">
+      <div class="panel result">
+        <h3>Resultado final</h3>
+        <div class="grade" id="grade">—</div>
+        <p id="verdict" class="subtitle">—</p>
+        <p id="summary" class="subtitle">—</p>
+        <div class="controls" style="margin-top:12px">
+          <button id="btn-restart" class="primary">Reiniciar</button>
+          <button id="btn-home" class="ghost">Inicio</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <span>© 2025 — US Civics Study Quiz</span>
+      <span class="muted">Bandera y Estatua de la Libertad (SVG decorativos)</span>
+    </div>
+  </div>
+
+  <script src="../src/app.js" defer></script>
+</body>
+</html>
+
+'use strict';
+
+// ===== Fecha (español, largo) =====
+const today = new Date();
+document.addEventListener('DOMContentLoaded', () => {
+  const todayNode = document.getElementById('today');
+  if (todayNode) {
+    todayNode.textContent = today.toLocaleDateString('es-US', { year:'numeric', month:'long', day:'numeric' });
+  }
+
+  // Inyectar decoraciones SVG a header mediante variables CSS (válido para ::before/::after)
+  const header = document.getElementById('app-header');
+  if (header) {
+    header.style.setProperty('--flag-url', `url("${makeFlagDataUrl()}")`);
+    header.style.setProperty('--liberty-url', `url("${makeLibertyDataUrl()}")`);
+  }
+});
+
+// ====== SVG helpers (JS -> CSS var) ======
+function makeFlagDataUrl() {
+  // xmlns correcto para SVG embebido
+  const xmlns = "http://www.w3.org/2000/svg";
+  const width = 741, height = 390;
+
+  // 13 franjas: blancas en pares i % 2 == 0 encima del rojo base
+  const whiteStripes = Array.from({ length: 13 })
+    .map((_, i) => i % 2 === 0
+      ? `<rect y='${i*30}' width='741' height='15' fill='%23fff'/>`
+      : ``)
+    .join('');
+
+  // estrellas simplificadas (6x6)
+  const stars = Array.from({ length: 6 })
+    .map((_, r) =>
+      Array.from({ length: 6 })
+        .map((_, c) => {
+          const cx = 24 + 48*c + (r % 2 ? 24 : 0);
+          const cy = 20 + 32*r;
+          return `<circle cx='${cx}' cy='${cy}' r='3.2' fill='%23fff'/>`;
+        })
+        .join('')
+    )
+    .join('');
+
+  const svg = `
+    <svg xmlns='${xmlns}' viewBox='0 0 ${width} ${height}'>
+      <rect width='${width}' height='${height}' fill='%23b22234'/>
+      ${whiteStripes}
+      <rect width='296' height='210' fill='%23003f87'/>
+      ${stars}
+    </svg>
+  `.trim();
+
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function makeLibertyDataUrl() {
+  const xmlns = "http://www.w3.org/2000/svg";
+  const svg = `
+    <svg xmlns='${xmlns}' viewBox='0 0 120 200'>
+      <rect x='40' y='150' width='40' height='30' fill='%23ffffff' opacity='.45'/>
+      <rect x='50' y='80' width='20' height='80' fill='%23ffffff' opacity='.45'/>
+      <polygon points='60,20 70,40 50,40' fill='%23ffffff' opacity='.45'/>
+      <rect x='57' y='40' width='6' height='40' fill='%23ffffff' opacity='.45'/>
+      <polygon points='63,10 80,30 70,34 63,22' fill='%23ffffff' opacity='.55'/>
+    </svg>
+  `.trim();
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+// ===== Banco de preguntas (formato bilingüe) =====
+// Estructura: { cat, q_en, q_es, options:[{en,es},...], answer }
+const BANK = [
+  {cat:'Principios de Gobierno', q_en:'What is the supreme law of the land?', q_es:'¿Cuál es la ley suprema del país?', options:[{en:'The Constitution',es:'La Constitución'},{en:'The Declaration of Independence',es:'La Declaración de Independencia'},{en:'The Bill of Rights',es:'La Carta de Derechos'},{en:'The Articles of Confederation',es:'Los Artículos de la Confederación'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What does the Constitution do?', q_es:'¿Qué hace la Constitución?', options:[{en:'Sets up the government',es:'Establece el gobierno'},{en:'Establishes the national anthem',es:'Establece el himno nacional'},{en:'Creates the fifty states',es:'Crea los cincuenta estados'},{en:'Organizes state elections only',es:'Organiza solo las elecciones estatales'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'The idea of self-government is in the first three words of the Constitution. What are these words?', q_es:'La idea de autogobierno está en las tres primeras palabras de la Constitución. ¿Cuáles son estas palabras?', options:[{en:'We the People',es:'We the People (Nosotros, el pueblo)'},{en:'We the Nation',es:'We the Nation (Nosotros, la nación)'},{en:'For the People',es:'For the People (Para el pueblo)'},{en:'By the Congress',es:'By the Congress (Por el Congreso)'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What is an amendment?', q_es:'¿Qué es una enmienda?', options:[{en:'A change (to the Constitution)',es:'Un cambio (a la Constitución)'},{en:'A federal election',es:'Una elección federal'},{en:'A state law only',es:'Una ley estatal solamente'},{en:'A court decision',es:'Una decisión judicial'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What do we call the first ten amendments to the Constitution?', q_es:'¿Cómo llamamos a las primeras diez enmiendas de la Constitución?', options:[{en:'The Bill of Rights',es:'La Carta de Derechos'},{en:'The Federalist Papers',es:'Los Documentos Federalistas'},{en:'The Preamble',es:'El Preámbulo'},{en:'The Mayflower Compact',es:'El Pacto del Mayflower'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What is one right or freedom from the First Amendment?', q_es:'¿Cuál es un derecho o libertad de la Primera Enmienda?', options:[{en:'Speech',es:'Expresión'},{en:'Trial by jury',es:'Juicio por jurado'},{en:'Bear arms',es:'Portar armas'},{en:'Freedom from taxes',es:'Exención de impuestos'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'How many amendments does the Constitution have?', q_es:'¿Cuántas enmiendas tiene la Constitución?', options:[{en:'27',es:'27'},{en:'10',es:'10'},{en:'23',es:'23'},{en:'33',es:'33'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What did the Declaration of Independence do?', q_es:'¿Qué hizo la Declaración de Independencia?', options:[{en:'Announced our independence (from Great Britain)',es:'Anunció nuestra independencia (del Reino Unido)'},{en:'Freed the slaves',es:'Liberó a los esclavos'},{en:'Ended the Civil War',es:'Terminó la Guerra Civil'},{en:'Created the Constitution',es:'Creó la Constitución'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What are two rights in the Declaration of Independence?', q_es:'¿Cuáles son dos derechos en la Declaración de Independencia?', options:[{en:'Life and liberty',es:'La vida y la libertad'},{en:'Arms and taxes',es:'Armas e impuestos'},{en:'Property and titles',es:'Propiedad y títulos'},{en:'Religion and monarchy',es:'Religión y monarquía'}], answer:0},
+  {cat:'Principios de Gobierno', q_en:'What is freedom of religion?', q_es:'¿Qué es la libertad de religión?', options:[{en:'You can practice any religion, or not practice a religion',es:'Puedes practicar cualquier religión o no practicar ninguna'},{en:'Everyone must practice the same religion',es:'Todos deben practicar la misma religión'},{en:'Government chooses your religion',es:'El gobierno elige tu religión'},{en:'Only certain religions are allowed',es:'Solo se permiten ciertas religiones'}], answer:0},
+
+  {cat:'Sistema Político', q_en:'What is the “rule of law”?', q_es:'¿Qué es el “imperio de la ley”?', options:[{en:'Everyone must follow the law',es:'Todos deben obedecer la ley'},{en:'Only leaders follow the law',es:'Solo los líderes obedecen la ley'},{en:'Judges make laws for everyone',es:'Los jueces hacen leyes para todos'},{en:'Laws apply only to criminals',es:'Las leyes solo aplican a criminales'}], answer:0},
+  {cat:'Sistema Político', q_en:'Name one branch or part of the government.', q_es:'Nombra una rama o parte del gobierno.', options:[{en:'Congress (Legislative)',es:'Congreso (Legislativo)'},{en:'Military',es:'Fuerzas Armadas'},{en:'Press',es:'Prensa'},{en:'Treasury bonds',es:'Bonos del Tesoro'}], answer:0},
+  {cat:'Sistema Político', q_en:'What stops one branch of government from becoming too powerful?', q_es:'¿Qué evita que una rama del gobierno se vuelva demasiado poderosa?', options:[{en:'Checks and balances',es:'Controles y contrapesos'},{en:'Political parties',es:'Partidos políticos'},{en:'Public opinion polls',es:'Encuestas de opinión'},{en:'Campaign finance',es:'Financiamiento de campañas'}], answer:0},
+  {cat:'Sistema Político', q_en:'Who is in charge of the executive branch?', q_es:'¿Quién está a cargo de la rama ejecutiva?', options:[{en:'The President',es:'El Presidente'},{en:'The Speaker of the House',es:'El(la) Presidente(a) de la Cámara'},{en:'The Chief Justice',es:'El Presidente de la Corte Suprema'},{en:'The Secretary of State',es:'El Secretario de Estado'}], answer:0},
+  {cat:'Sistema Político', q_en:'Who makes federal laws?', q_es:'¿Quién hace las leyes federales?', options:[{en:'Congress',es:'El Congreso'},{en:'The President',es:'El Presidente'},{en:'The Supreme Court',es:'La Corte Suprema'},{en:'The Governors',es:'Los gobernadores'}], answer:0},
+  {cat:'Sistema Político', q_en:'What are the two parts of the U.S. Congress?', q_es:'¿Cuáles son las dos partes del Congreso de EE. UU.?', options:[{en:'The Senate and House of Representatives',es:'El Senado y la Cámara de Representantes'},{en:'The House of Lords and Commons',es:'La Cámara de los Lores y de los Comunes'},{en:'The Cabinet and the Court',es:'El Gabinete y la Corte'},{en:'State and Federal Chambers',es:'Cámaras estatal y federal'}], answer:0},
+  {cat:'Sistema Político', q_en:'How many U.S. Senators are there?', q_es:'¿Cuántos senadores de EE. UU. hay?', options:[{en:'100',es:'100'},{en:'50',es:'50'},{en:'435',es:'435'},{en:'200',es:'200'}], answer:0},
+  {cat:'Sistema Político', q_en:'We elect a U.S. Senator for how many years?', q_es:'¿Por cuántos años elegimos a un senador de EE. UU.?', options:[{en:'6',es:'6'},{en:'4',es:'4'},{en:'2',es:'2'},{en:'8',es:'8'}], answer:0},
+  {cat:'Sistema Político', q_en:'The House of Representatives has how many voting members?', q_es:'¿Cuántos miembros con voto tiene la Cámara de Representantes?', options:[{en:'435',es:'435'},{en:'100',es:'100'},{en:'200',es:'200'},{en:'50',es:'50'}], answer:0},
+  {cat:'Sistema Político', q_en:'We elect a U.S. Representative for how many years?', q_es:'¿Por cuántos años elegimos a un representante de EE. UU.?', options:[{en:'2',es:'2'},{en:'4',es:'4'},{en:'6',es:'6'},{en:'8',es:'8'}], answer:0},
+
+  {cat:'Representación', q_en:'Who does a U.S. Senator represent?', q_es:'¿A quién representa un senador de EE. UU.?', options:[{en:'All people of the state',es:'A todas las personas del estado'},{en:'Only the governor',es:'Solo al gobernador'},{en:'The county officials',es:'A los funcionarios del condado'},{en:'The political party',es:'Al partido político'}], answer:0},
+  {cat:'Representación', q_en:'Why do some states have more Representatives than other states?', q_es:'¿Por qué algunos estados tienen más Representantes que otros?', options:[{en:'Because of the state’s population',es:'Por la población del estado'},{en:'Because of land size',es:'Por el tamaño territorial'},{en:'Because of natural resources',es:'Por los recursos naturales'},{en:'Because of number of counties',es:'Por el número de condados'}], answer:0},
+  {cat:'Elecciones', q_en:'We elect a President for how many years?', q_es:'¿Por cuántos años elegimos a un Presidente?', options:[{en:'4',es:'4'},{en:'2',es:'2'},{en:'6',es:'6'},{en:'8',es:'8'}], answer:0},
+  {cat:'Elecciones', q_en:'In what month do we vote for President?', q_es:'¿En qué mes votamos por el Presidente?', options:[{en:'November',es:'Noviembre'},{en:'January',es:'Enero'},{en:'July',es:'Julio'},{en:'September',es:'Septiembre'}], answer:0},
+  {cat:'Sucesión', q_en:'If the President can no longer serve, who becomes President?', q_es:'Si el Presidente no puede continuar en el cargo, ¿quién se convierte en Presidente?', options:[{en:'The Vice President',es:'El Vicepresidente'},{en:'The Chief Justice',es:'El Presidente de la Corte Suprema'},{en:'The Speaker of the House',es:'El(la) Presidente(a) de la Cámara'},{en:'The Secretary of State',es:'El Secretario de Estado'}], answer:0},
+  {cat:'Poder Ejecutivo', q_en:'Who is the Commander in Chief of the military?', q_es:'¿Quién es el Comandante en Jefe de las Fuerzas Armadas?', options:[{en:'The President',es:'El Presidente'},{en:'The Vice President',es:'El Vicepresidente'},{en:'Congress',es:'El Congreso'},{en:'The Secretary of Defense',es:'El Secretario de Defensa'}], answer:0},
+  {cat:'Poder Ejecutivo', q_en:'Who signs bills to become laws?', q_es:'¿Quién firma los proyectos de ley para que se conviertan en ley?', options:[{en:'The President',es:'El Presidente'},{en:'The Speaker of the House',es:'El(la) Presidente(a) de la Cámara'},{en:'The Chief Justice',es:'El Presidente de la Corte Suprema'},{en:'The Vice President',es:'El Vicepresidente'}], answer:0},
+  {cat:'Poder Ejecutivo', q_en:'Who vetoes bills?', q_es:'¿Quién veta los proyectos de ley?', options:[{en:'The President',es:'El Presidente'},{en:'Congress',es:'El Congreso'},{en:'The Supreme Court',es:'La Corte Suprema'},{en:'The Cabinet',es:'El Gabinete'}], answer:0},
+  {cat:'Gabinete', q_en:'What does the President’s Cabinet do?', q_es:'¿Qué hace el Gabinete del Presidente?', options:[{en:'Advises the President',es:'Asesora al Presidente'},{en:'Runs Congress',es:'Dirige el Congreso'},{en:'Commands the military',es:'Comanda a las Fuerzas Armadas'},{en:'Writes state laws',es:'Escribe leyes estatales'}], answer:0},
+  {cat:'Gabinete', q_en:'Name one Cabinet-level position.', q_es:'Nombra un puesto a nivel de Gabinete.', options:[{en:'Secretary of State',es:'Secretario de Estado'},{en:'Chief of Police',es:'Jefe de Policía'},{en:'Mayor',es:'Alcalde'},{en:'Chief Justice',es:'Presidente de la Corte Suprema'}], answer:0},
+
+  {cat:'Poder Judicial', q_en:'What does the judicial branch do?', q_es:'¿Qué hace la rama judicial?', options:[{en:'Reviews laws',es:'Revisa las leyes'},{en:'Makes treaties',es:'Hace tratados'},{en:'Commands the military',es:'Comanda a las Fuerzas Armadas'},{en:'Funds programs',es:'Financia programas'}], answer:0},
+  {cat:'Poder Judicial', q_en:'What is the highest court in the United States?', q_es:'¿Cuál es la corte más alta de Estados Unidos?', options:[{en:'The Supreme Court',es:'La Corte Suprema'},{en:'The Federal Court of Appeals',es:'La Corte Federal de Apelaciones'},{en:'The District Court',es:'La Corte de Distrito'},{en:'The International Court',es:'La Corte Internacional'}], answer:0},
+  {cat:'Poder Judicial', q_en:'How many justices are on the Supreme Court?', q_es:'¿Cuántos jueces hay en la Corte Suprema?', options:[{en:'9',es:'9'},{en:'7',es:'7'},{en:'11',es:'11'},{en:'13',es:'13'}], answer:0},
+
+  {cat:'Federal vs Estatal', q_en:'Under our Constitution, some powers belong to the federal government. What is one power of the federal government?', q_es:'Bajo nuestra Constitución, algunos poderes pertenecen al gobierno federal. ¿Cuál es un poder del gobierno federal?', options:[{en:'To print money',es:'Imprimir dinero'},{en:'To issue driver’s licenses',es:'Expedir licencias de conducir'},{en:'To run local schools',es:'Administrar escuelas locales'},{en:'To set property taxes',es:'Fijar impuestos a la propiedad'}], answer:0},
+  {cat:'Federal vs Estatal', q_en:'Under our Constitution, some powers belong to the states. What is one power of the states?', q_es:'Bajo nuestra Constitución, algunos poderes pertenecen a los estados. ¿Cuál es un poder de los estados?', options:[{en:'Provide schooling and education',es:'Proveer educación'},{en:'Print money',es:'Imprimir dinero'},{en:'Make treaties',es:'Hacer tratados'},{en:'Declare war',es:'Declarar la guerra'}], answer:0},
+
+  {cat:'Política', q_en:'What are the two major political parties in the United States?', q_es:'¿Cuáles son los dos partidos políticos principales en Estados Unidos?', options:[{en:'Democratic and Republican',es:'Demócrata y Republicano'},{en:'Labor and Conservative',es:'Laborista y Conservador'},{en:'Green and Libertarian',es:'Verde y Libertario'},{en:'Federalist and Whig',es:'Federalista y Whig'}], answer:0},
+
+  {cat:'Derechos y Deberes', q_en:'There are four amendments to the Constitution about who can vote. Describe one of them.', q_es:'Hay cuatro enmiendas a la Constitución sobre quién puede votar. Describe una.', options:[{en:'Citizens eighteen (18) and older can vote',es:'Ciudadanos de 18 años o más pueden votar'},{en:'Only landowners can vote',es:'Solo propietarios pueden votar'},{en:'Only men can vote',es:'Solo los hombres pueden votar'},{en:'Only taxpayers can vote',es:'Solo quienes pagan impuestos pueden votar'}], answer:0},
+  {cat:'Derechos y Deberes', q_en:'What is one responsibility that is only for United States citizens?', q_es:'¿Cuál es una responsabilidad que es solo de los ciudadanos de Estados Unidos?', options:[{en:'Serve on a jury',es:'Servir en un jurado'},{en:'Pay federal taxes',es:'Pagar impuestos federales'},{en:'Obey laws',es:'Obedecer las leyes'},{en:'Attend school',es:'Asistir a la escuela'}], answer:0},
+  {cat:'Derechos y Deberes', q_en:'Name one right only for United States citizens.', q_es:'Nombra un derecho que sea solo de los ciudadanos de Estados Unidos.', options:[{en:'Vote in a federal election',es:'Votar en elecciones federales'},{en:'Freedom of speech',es:'Libertad de expresión'},{en:'Freedom of religion',es:'Libertad de religión'},{en:'Right to assemble',es:'Derecho de reunión'}], answer:0},
+  {cat:'Derechos y Deberes', q_en:'What are two rights of everyone living in the United States?', q_es:'¿Cuáles son dos derechos de todas las personas que viven en Estados Unidos?', options:[{en:'Freedom of speech and freedom of religion',es:'Libertad de expresión y libertad de religión'},{en:'Right to vote and hold a title of nobility',es:'Derecho a votar y tener título de nobleza'},{en:'Right to bear arms and to avoid taxes',es:'Portar armas y evitar impuestos'},{en:'Right to a title and free land',es:'Derecho a un título y tierra gratis'}], answer:0},
+  {cat:'Lealtad', q_en:'What do we show loyalty to when we say the Pledge of Allegiance?', q_es:'¿A qué mostramos lealtad cuando decimos el Juramento de Lealtad?', options:[{en:'The United States',es:'A Estados Unidos'},{en:'The President',es:'Al Presidente'},{en:'The Congress',es:'Al Congreso'},{en:'The Supreme Court',es:'A la Corte Suprema'}], answer:0},
+  {cat:'Promesas', q_en:'What is one promise you make when you become a United States citizen?', q_es:'¿Cuál es una promesa que haces cuando te conviertes en ciudadano de Estados Unidos?', options:[{en:'Obey the laws of the United States',es:'Obedecer las leyes de Estados Unidos'},{en:'Never vote',es:'Nunca votar'},{en:'Support only your state',es:'Apoyar solo a tu estado'},{en:'Hold a title of nobility',es:'Tener un título de nobleza'}], answer:0},
+  {cat:'Participación', q_en:'How old do citizens have to be to vote for President?', q_es:'¿Qué edad deben tener los ciudadanos para votar por el Presidente?', options:[{en:'18 and older',es:'18 años o más'},{en:'16 and older',es:'16 años o más'},{en:'21 and older',es:'21 años o más'},{en:'25 and older',es:'25 años o más'}], answer:0},
+  {cat:'Participación', q_en:'Name two ways that Americans can participate in their democracy.', q_es:'Nombra dos maneras en que los estadounidenses pueden participar en su democracia.', options:[{en:'Vote and join a political party',es:'Votar y unirse a un partido político'},{en:'Ignore laws and avoid taxes',es:'Ignorar las leyes y evitar impuestos'},{en:'Serve only in the military',es:'Servir solo en las fuerzas armadas'},{en:'Emigrate to another country',es:'Emigrar a otro país'}], answer:0},
+  {cat:'Servicio Selectivo', q_en:'When must all men register for the Selective Service?', q_es:'¿Cuándo deben registrarse todos los hombres en el Servicio Selectivo?', options:[{en:'At age eighteen (18) and between 18–26',es:'A los 18 años y entre 18–26'},{en:'At any age',es:'A cualquier edad'},{en:'Only during war',es:'Solo durante la guerra'},{en:'Only if they want to serve',es:'Solo si quieren servir'}], answer:0},
+
+  {cat:'Historia Colonial', q_en:'What is one reason colonists came to America?', q_es:'¿Cuál es una razón por la que los colonos vinieron a América?', options:[{en:'Freedom',es:'La libertad'},{en:'To become kings',es:'Para convertirse en reyes'},{en:'To avoid work',es:'Para evitar trabajar'},{en:'To give up property',es:'Para entregar sus propiedades'}], answer:0},
+  {cat:'Historia Colonial', q_en:'Who lived in America before the Europeans arrived?', q_es:'¿Quiénes vivían en América antes de la llegada de los europeos?', options:[{en:'American Indians/Native Americans',es:'Indios americanos/Nativos americanos'},{en:'Australians',es:'Australianos'},{en:'Africans',es:'Africanos'},{en:'Asians',es:'Asiáticos'}], answer:0},
+  {cat:'Historia Colonial', q_en:'What group of people was taken to America and sold as slaves?', q_es:'¿Qué grupo de personas fue llevado a América y vendido como esclavos?', options:[{en:'Africans',es:'Africanos'},{en:'Europeans',es:'Europeos'},{en:'Asians',es:'Asiáticos'},{en:'Australians',es:'Australianos'}], answer:0},
+  {cat:'Historia Colonial', q_en:'Why did the colonists fight the British?', q_es:'¿Por qué los colonos pelearon contra los británicos?', options:[{en:'Because of high taxes and no self-government',es:'Por altos impuestos y falta de autogobierno'},{en:'To support British troops',es:'Para apoyar a las tropas británicas'},{en:'To install a king',es:'Para instalar un rey'},{en:'Because they loved tea',es:'Porque amaban el té'}], answer:0},
+  {cat:'Historia Colonial', q_en:'Who wrote the Declaration of Independence?', q_es:'¿Quién escribió la Declaración de Independencia?', options:[{en:'Thomas Jefferson',es:'Thomas Jefferson'},{en:'George Washington',es:'George Washington'},{en:'Benjamin Franklin',es:'Benjamín Franklin'},{en:'James Madison',es:'James Madison'}], answer:0},
+  {cat:'Historia Colonial', q_en:'When was the Declaration of Independence adopted?', q_es:'¿Cuándo se adoptó la Declaración de Independencia?', options:[{en:'July 4, 1776',es:'4 de julio de 1776'},{en:'September 17, 1787',es:'17 de septiembre de 1787'},{en:'July 4, 1789',es:'4 de julio de 1789'},{en:'June 21, 1788',es:'21 de junio de 1788'}], answer:0},
+  {cat:'Historia Temprana', q_en:'There were 13 original states. How many original states were there?', q_es:'Hubo 13 estados originales. ¿Cuántos estados originales hubo?', options:[{en:'13',es:'13'},{en:'10',es:'10'},{en:'15',es:'15'},{en:'7',es:'7'}], answer:0},
+  {cat:'Historia Temprana', q_en:'What happened at the Constitutional Convention?', q_es:'¿Qué ocurrió en la Convención Constitucional?', options:[{en:'The Constitution was written',es:'Se redactó la Constitución'},{en:'The Civil War ended',es:'Terminó la Guerra Civil'},{en:'The colonies united with Canada',es:'Las colonias se unieron con Canadá'},{en:'The Bill of Rights was abolished',es:'Se abolió la Carta de Derechos'}], answer:0},
+  {cat:'Historia Temprana', q_en:'When was the Constitution written?', q_es:'¿Cuándo se redactó la Constitución?', options:[{en:'1787',es:'1787'},{en:'1776',es:'1776'},{en:'1803',es:'1803'},{en:'1812',es:'1812'}], answer:0},
+  {cat:'Historia Temprana', q_en:'The Federalist Papers supported the U.S. Constitution. Name one of the writers.', q_es:'Los Documentos Federalistas apoyaron la Constitución. Nombra a uno de los autores.', options:[{en:'James Madison',es:'James Madison'},{en:'George Washington',es:'George Washington'},{en:'Thomas Paine',es:'Thomas Paine'},{en:'John Hancock',es:'John Hancock'}], answer:0},
+  {cat:'Historia Temprana', q_en:'What is one thing Benjamin Franklin is famous for?', q_es:'¿Por qué es famoso Benjamín Franklin?', options:[{en:'U.S. diplomat',es:'Diplomático estadounidense'},{en:'First President',es:'Primer Presidente'},{en:'Civil War general',es:'General de la Guerra Civil'},{en:'Chief Justice',es:'Presidente de la Corte Suprema'}], answer:0},
+  {cat:'Historia Temprana', q_en:'Who is the “Father of Our Country”?', q_es:'¿Quién es el “Padre de la Patria”?', options:[{en:'George Washington',es:'George Washington'},{en:'Thomas Jefferson',es:'Thomas Jefferson'},{en:'Abraham Lincoln',es:'Abraham Lincoln'},{en:'John Adams',es:'John Adams'}], answer:0},
+  {cat:'Historia Temprana', q_en:'Who was the first President?', q_es:'¿Quién fue el primer Presidente?', options:[{en:'George Washington',es:'George Washington'},{en:'John Adams',es:'John Adams'},{en:'Thomas Jefferson',es:'Thomas Jefferson'},{en:'James Madison',es:'James Madison'}], answer:0},
+
+  {cat:'Siglo XIX', q_en:'What territory did the United States buy from France in 1803?', q_es:'¿Qué territorio compró Estados Unidos a Francia en 1803?', options:[{en:'The Louisiana Territory',es:'El Territorio de Luisiana'},{en:'Alaska',es:'Alaska'},{en:'Florida',es:'Florida'},{en:'Texas',es:'Texas'}], answer:0},
+  {cat:'Siglo XIX', q_en:'Name one war fought by the United States in the 1800s.', q_es:'Nombra una guerra en la que participó Estados Unidos en el siglo XIX.', options:[{en:'The Civil War',es:'La Guerra Civil'},{en:'World War I',es:'La Primera Guerra Mundial'},{en:'Korean War',es:'La Guerra de Corea'},{en:'Gulf War',es:'La Guerra del Golfo'}], answer:0},
+  {cat:'Siglo XIX', q_en:'Name the U.S. war between the North and the South.', q_es:'Nombra la guerra de Estados Unidos entre el Norte y el Sur.', options:[{en:'The Civil War',es:'La Guerra Civil'},{en:'The Revolutionary War',es:'La Guerra de Independencia'},{en:'World War II',es:'La Segunda Guerra Mundial'},{en:'The War of 1812',es:'La Guerra de 1812'}], answer:0},
+  {cat:'Siglo XIX', q_en:'Name one problem that led to the Civil War.', q_es:'Nombra un problema que llevó a la Guerra Civil.', options:[{en:'Slavery',es:'La esclavitud'},{en:'Nuclear weapons',es:'Armas nucleares'},{en:'Women’s suffrage',es:'Sufragio femenino'},{en:'Space race',es:'Carrera espacial'}], answer:0},
+
+  {cat:'Siglo XIX', q_en:'What was one important thing that Abraham Lincoln did?', q_es:'¿Qué hizo Abraham Lincoln que fue importante?', options:[{en:'Issued the Emancipation Proclamation',es:'Emitió la Proclamación de Emancipación'},{en:'Wrote the Constitution',es:'Escribió la Constitución'},{en:'Discovered electricity',es:'Descubrió la electricidad'},{en:'Founded the Supreme Court',es:'Fundó la Corte Suprema'}], answer:0},
+  {cat:'Siglo XIX', q_en:'What did the Emancipation Proclamation do?', q_es:'¿Qué hizo la Proclamación de Emancipación?', options:[{en:'Freed the slaves in the Confederate states',es:'Liberó a los esclavos en los estados confederados'},{en:'Ended World War I',es:'Terminó la Primera Guerra Mundial'},{en:'Created new states',es:'Creó nuevos estados'},{en:'Banned alcohol',es:'Prohibió el alcohol'}], answer:0},
+
+  {cat:'Siglo XX', q_en:'What did Susan B. Anthony do?', q_es:'¿Qué hizo Susan B. Anthony?', options:[{en:'Fought for women’s rights',es:'Luchó por los derechos de la mujer'},{en:'Led the Confederacy',es:'Lideró la Confederación'},{en:'Was a Supreme Court justice',es:'Fue jueza de la Corte Suprema'},{en:'Commanded U.S. Army',es:'Comandó el Ejército de EE. UU.'}], answer:0},
+  {cat:'Siglo XX', q_en:'Name one war fought by the United States in the 1900s.', q_es:'Nombra una guerra en la que participó Estados Unidos en el siglo XX.', options:[{en:'World War I',es:'La Primera Guerra Mundial'},{en:'The Revolutionary War',es:'La Guerra de Independencia'},{en:'French Revolution',es:'Revolución Francesa'},{en:'Seven Years’ War',es:'Guerra de los Siete Años'}], answer:0},
+  {cat:'Siglo XX', q_en:'Who was President during World War I?', q_es:'¿Quién fue Presidente durante la Primera Guerra Mundial?', options:[{en:'Woodrow Wilson',es:'Woodrow Wilson'},{en:'Franklin D. Roosevelt',es:'Franklin D. Roosevelt'},{en:'Dwight D. Eisenhower',es:'Dwight D. Eisenhower'},{en:'John F. Kennedy',es:'John F. Kennedy'}], answer:0},
+  {cat:'Siglo XX', q_en:'Who was President during the Great Depression and World War II?', q_es:'¿Quién fue Presidente durante la Gran Depresión y la Segunda Guerra Mundial?', options:[{en:'Franklin D. Roosevelt',es:'Franklin D. Roosevelt'},{en:'Herbert Hoover',es:'Herbert Hoover'},{en:'Harry S. Truman',es:'Harry S. Truman'},{en:'Calvin Coolidge',es:'Calvin Coolidge'}], answer:0},
+  {cat:'Siglo XX', q_en:'Who did the United States fight in World War II?', q_es:'¿Contra quién luchó Estados Unidos en la Segunda Guerra Mundial?', options:[{en:'Japan, Germany, and Italy',es:'Japón, Alemania e Italia'},{en:'Russia and China',es:'Rusia y China'},{en:'Spain and Portugal',es:'España y Portugal'},{en:'Canada and Mexico',es:'Canadá y México'}], answer:0},
+  {cat:'Siglo XX', q_en:'Before he was President, Eisenhower was a general. In what war was he?', q_es:'Antes de ser Presidente, Eisenhower fue general. ¿En qué guerra estuvo?', options:[{en:'World War II',es:'Segunda Guerra Mundial'},{en:'Vietnam War',es:'Guerra de Vietnam'},{en:'Korean War',es:'Guerra de Corea'},{en:'World War I',es:'Primera Guerra Mundial'}], answer:0},
+  {cat:'Guerra Fría', q_en:'During the Cold War, what was the main concern of the United States?', q_es:'Durante la Guerra Fría, ¿cuál fue la principal preocupación de Estados Unidos?', options:[{en:'Communism',es:'El comunismo'},{en:'Monarchy',es:'La monarquía'},{en:'Piracy',es:'La piratería'},{en:'Colonialism',es:'El colonialismo'}], answer:0},
+  {cat:'Derechos Civiles', q_en:'What movement tried to end racial discrimination?', q_es:'¿Qué movimiento intentó acabar con la discriminación racial?', options:[{en:'The Civil Rights Movement',es:'El Movimiento por los Derechos Civiles'},{en:'The Green Movement',es:'El Movimiento Verde'},{en:'Temperance Movement',es:'Movimiento de Templanza'},{en:'Populist Movement',es:'Movimiento Populista'}], answer:0},
+  {cat:'Derechos Civiles', q_en:'What did Martin Luther King, Jr. do?', q_es:'¿Qué hizo Martin Luther King, Jr.?', options:[{en:'Fought for civil rights',es:'Luchó por los derechos civiles'},{en:'Was a U.S. Senator',es:'Fue senador de EE. UU.'},{en:'Wrote the Constitution',es:'Escribió la Constitución'},{en:'Discovered America',es:'Descubrió América'}], answer:0},
+  {cat:'Siglo XXI', q_en:'What major event happened on September 11, 2001, in the United States?', q_es:'¿Qué evento importante ocurrió el 11 de septiembre de 2001 en Estados Unidos?', options:[{en:'Terrorists attacked the United States',es:'Terroristas atacaron a Estados Unidos'},{en:'The Civil War ended',es:'Terminó la Guerra Civil'},{en:'The Constitution was signed',es:'Se firmó la Constitución'},{en:'The Louisiana Purchase',es:'La Compra de Luisiana'}], answer:0},
+
+  {cat:'Geografía y Símbolos', q_en:'Name one American Indian tribe in the United States.', q_es:'Nombra una tribu de indios americanos en Estados Unidos.', options:[{en:'Cherokee',es:'Cherokee'},{en:'Zulu',es:'Zulú'},{en:'Maori',es:'Maorí'},{en:'Sami',es:'Sami'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Name one U.S. territory.', q_es:'Nombra un territorio de Estados Unidos.', options:[{en:'Puerto Rico',es:'Puerto Rico'},{en:'Quebec',es:'Quebec'},{en:'Bermuda',es:'Bermudas'},{en:'Greenland',es:'Groenlandia'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Name one state that borders Canada.', q_es:'Nombra un estado que limite con Canadá.', options:[{en:'New York',es:'Nueva York'},{en:'Florida',es:'Florida'},{en:'Arizona',es:'Arizona'},{en:'Hawaii',es:'Hawái'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Name one state that borders Mexico.', q_es:'Nombra un estado que limite con México.', options:[{en:'Texas',es:'Texas'},{en:'Montana',es:'Montana'},{en:'Idaho',es:'Idaho'},{en:'Alaska',es:'Alaska'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'What is the capital of the United States?', q_es:'¿Cuál es la capital de Estados Unidos?', options:[{en:'Washington, D.C.',es:'Washington, D. C.'},{en:'New York',es:'Nueva York'},{en:'Philadelphia',es:'Filadelfia'},{en:'Los Angeles',es:'Los Ángeles'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Where is the Statue of Liberty?', q_es:'¿Dónde está la Estatua de la Libertad?', options:[{en:'New York Harbor',es:'Puerto de Nueva York'},{en:'Boston Harbor',es:'Puerto de Boston'},{en:'San Francisco Bay',es:'Bahía de San Francisco'},{en:'Chicago River',es:'Río Chicago'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Why does the flag have 13 stripes?', q_es:'¿Por qué la bandera tiene 13 franjas?', options:[{en:'Because there were 13 original colonies',es:'Porque hubo 13 colonias originales'},{en:'Because there are 13 federal courts',es:'Porque hay 13 cortes federales'},{en:'Because of 13 presidents',es:'Por 13 presidentes'},{en:'Because of 13 wars',es:'Por 13 guerras'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'Why does the flag have 50 stars?', q_es:'¿Por qué la bandera tiene 50 estrellas?', options:[{en:'Because there are 50 states',es:'Porque hay 50 estados'},{en:'Because of 50 colonies',es:'Por 50 colonias'},{en:'Because of 50 presidents',es:'Por 50 presidentes'},{en:'Because of 50 amendments',es:'Por 50 enmiendas'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'What is the name of the national anthem?', q_es:'¿Cómo se llama el himno nacional?', options:[{en:'The Star-Spangled Banner',es:'The Star-Spangled Banner'},{en:'America the Beautiful',es:'America the Beautiful'},{en:'God Bless America',es:'God Bless America'},{en:'Yankee Doodle',es:'Yankee Doodle'}], answer:0},
+  {cat:'Geografía y Símbolos', q_en:'When do we celebrate Independence Day?', q_es:'¿Cuándo celebramos el Día de la Independencia?', options:[{en:'July 4',es:'4 de julio'},{en:'June 21',es:'21 de junio'},{en:'September 17',es:'17 de septiembre'},{en:'May 1',es:'1.º de mayo'}], answer:0},
+
+  {cat:'Geografía', q_en:'What ocean is on the West Coast of the United States?', q_es:'¿Qué océano está en la costa oeste de Estados Unidos?', options:[{en:'Pacific Ocean',es:'Océano Pacífico'},{en:'Atlantic Ocean',es:'Océano Atlántico'},{en:'Indian Ocean',es:'Océano Índico'},{en:'Arctic Ocean',es:'Océano Ártico'}], answer:0},
+  {cat:'Geografía', q_en:'What ocean is on the East Coast of the United States?', q_es:'¿Qué océano está en la costa este de Estados Unidos?', options:[{en:'Atlantic Ocean',es:'Océano Atlántico'},{en:'Pacific Ocean',es:'Océano Pacífico'},{en:'Indian Ocean',es:'Océano Índico'},{en:'Southern Ocean',es:'Océano Austral'}], answer:0},
+  {cat:'Geografía', q_en:'Name one of the two longest rivers in the United States.', q_es:'Nombra uno de los dos ríos más largos de Estados Unidos.', options:[{en:'Mississippi River',es:'Río Misisipi'},{en:'Thames River',es:'Río Támesis'},{en:'Colorado River in Texas only',es:'Río Colorado solo en Texas'},{en:'Seine River',es:'Río Sena'}], answer:0},
+
+  {cat:'Símbolos', q_en:'Name one symbol of the United States.', q_es:'Nombra un símbolo de Estados Unidos.', options:[{en:'The flag',es:'La bandera'},{en:'The maple leaf',es:'La hoja de arce'},{en:'The fleur-de-lis',es:'La flor de lis'},{en:'The trident',es:'El tridente'}], answer:0},
+  {cat:'Estados', q_en:'Name one U.S. state.', q_es:'Nombra un estado de Estados Unidos.', options:[{en:'California',es:'California'},{en:'Quebec',es:'Quebec'},{en:'Bavaria',es:'Baviera'},{en:'Scotland',es:'Escocia'}], answer:0}
+];
+
+// ===== Lógica del juego =====
+const TOTAL = BANK.length; // puede ser <100 si reduces el set
+document.addEventListener('DOMContentLoaded', () => {
+  const $ = (s)=>document.querySelector(s);
+  const $$ = (s)=>document.querySelectorAll(s);
+
+  document.getElementById('total').textContent = TOTAL;
+
+  function shuffle(a){
+    const b=a.slice();
+    for(let i=b.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [b[i],b[j]]=[b[j],b[i]];
+    }
+    return b;
+  }
+
+  let order=[], idx=0, score=0, hits=0, miss=0;
+
+  function start(){
+    order = [...Array(BANK.length).keys()]; // orden fijo para cubrir todas
+    idx=0; score=0; hits=0; miss=0;
+    $('#score').textContent=score; $('#hits').textContent=hits; $('#miss').textContent=miss;
+    $('#hits2').textContent=hits; $('#miss2').textContent=miss;
+    $('#progress').textContent=`0/${TOTAL}`; $('#idx').textContent=1;
+    $('#screen-welcome').style.display='none';
+    $('#screen-result').style.display='none';
+    $('#screen-game').style.display='block';
+    render();
+  }
+
+  function render(){
+    const q = BANK[order[idx]];
+    $('#category').textContent = q.cat;
+    $('#q_en').textContent = q.q_en;
+    $('#q_es').textContent = q.q_es;
+    $('#idx').textContent = idx+1;
+    $('#progress').textContent = `${idx+1}/${TOTAL}`;
+
+    const box = $('#options'); box.innerHTML='';
+    const options = shuffle(q.options.map((o,i)=> ({...o, i}) ));
+    options.forEach((opt,k)=>{
+      const el = document.createElement('div');
+      el.className='opt'; el.setAttribute('role','button'); el.setAttribute('tabindex','0');
+      el.innerHTML = `<div><div><strong>${String.fromCharCode(65+k)}.</strong> ${opt.en}</div><div class='q-es'>${opt.es}</div></div>`;
+      el.addEventListener('click', ()=>select(opt.i, el, options));
+      el.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); select(opt.i, el, options);} });
+      box.appendChild(el);
+    });
+    $('#btn-next').disabled=true;
+  }
+
+  function select(i, node, optionsShown){
+    const q = BANK[order[idx]];
+    const nodes = $$('#options .opt');
+    nodes.forEach(n=>n.classList.add('disabled'));
+    const correctIndexShown = optionsShown.findIndex(o=>o.i===q.answer);
+    nodes[correctIndexShown].classList.add('correct');
+    if(i===q.answer){ score+=10; hits++; }
+    else { node.classList.add('wrong'); score = Math.max(0, score-2); miss++; }
+    $('#score').textContent=score; $('#hits').textContent=hits; $('#miss').textContent=miss;
+    $('#hits2').textContent=hits; $('#miss2').textContent=miss;
+    $('#btn-next').disabled=false;
+  }
+
+  function next(){
+    if(idx < TOTAL-1){ idx++; render(); }
+    else { finish(); }
+  }
+
+  function finish(){
+    $('#screen-game').style.display='none';
+    $('#screen-result').style.display='block';
+    const max = TOTAL*10; const pct = Math.round((score/max)*100);
+    const allCorrect = (hits===TOTAL);
+    $('#grade').textContent = `${pct}%`;
+    $('#verdict').innerHTML = allCorrect ? '<span class="pass">APROBADO</span>' : '<span class="fail">DESAPROBADO</span>';
+    $('#summary').textContent = `Correctas: ${hits} · Fallos: ${miss} · Puntaje: ${score}/${max}`;
+  }
+
+  // Eventos
+  $('#btn-start').addEventListener('click', start);
+  $('#btn-next').addEventListener('click', next);
+  $('#btn-restart').addEventListener('click', start);
+  $('#btn-restart-top').addEventListener('click', start);
+  $('#btn-home').addEventListener('click', ()=>{
+    $('#screen-result').style.display='none';
+    $('#screen-game').style.display='none';
+    $('#screen-welcome').style.display='block';
+  });
+  $('#btn-how').addEventListener('click', ()=>{
+    const box = document.getElementById('howto');
+    box.style.display = box.style.display==='none' ? 'block' : 'none';
+  });
+});
+
+:root{
+  --bg:#0b1020; --panel:#0e1730; --panel2:#0c1530; --text:#f2f6ff; --muted:#a9b3c9;
+  --accent:#1e90ff; --accent2:#ff2e63; --ok:#28d19c; --bad:#ff6b6b; --warn:#ffcc66;
+
+  /* Variables para los SVG decorativos inyectados desde JS */
+  --flag-url: none;
+  --liberty-url: none;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; color:var(--text);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Arial;
+  min-height:100%; display:grid; place-items:center; padding:28px 14px;
+  background:
+    radial-gradient(1000px 700px at 20% -10%, rgba(30,144,255,.15), transparent 40%),
+    radial-gradient(900px 600px at 120% 10%, rgba(255,46,99,.12), transparent 40%),
+    var(--bg);
+}
+.app{
+  width:100%; max-width:1100px; border:1px solid rgba(255,255,255,.08); border-radius:22px; overflow:hidden;
+  background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+  box-shadow:0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+}
+header{
+  display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:18px 22px;
+  background:linear-gradient(90deg, rgba(10,35,80,.9), rgba(50,10,25,.85));
+  border-bottom:1px solid rgba(255,255,255,.08);
+  position:relative; overflow:hidden;
+}
+
+/* Bandera (SVG) como overlay, usando variable inyectada */
+header::before{
+  content:""; position:absolute; inset:-40% -20% auto auto; width:560px; height:320px; opacity:.18; filter:blur(1px);
+  background-image: var(--flag-url);
+  background-size:cover; background-repeat:no-repeat; background-position:center;
+  pointer-events:none;
+}
+
+/* Estatua de la Libertad (vector simple), usando variable inyectada */
+header::after{
+  content:""; position:absolute; left:12px; bottom:-18px; width:140px; height:240px; opacity:.18;
+  background-image: var(--liberty-url);
+  background-size:contain; background-repeat:no-repeat; background-position:bottom left;
+  pointer-events:none;
+}
+
+.brand{position:relative; z-index:1}
+.title{font-weight:900; margin:0; font-size:clamp(22px,4vw,34px); letter-spacing:.3px}
+.subtitle{margin:2px 0 0; color:var(--muted); font-size:14px}
+.meta{position:relative; z-index:1; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.badge{padding:6px 10px; border-radius:999px; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.10); font-size:13px}
+.badge strong{color:#fff}
+
+.screen{padding:20px}
+.panel{background:var(--panel); border:1px solid rgba(255,255,255,.06); border-radius:16px; padding:16px}
+
+.hero{display:grid; gap:16px; grid-template-columns:1fr; align-items:center}
+.hero h2{margin:0; font-size:clamp(20px,3vw,28px)}
+.hero p{margin:0; color:var(--muted)}
+.controls{display:flex; gap:12px; flex-wrap:wrap}
+button{cursor:pointer; border:0; border-radius:14px; padding:12px 16px; font-weight:800; letter-spacing:.3px}
+.primary{background:linear-gradient(90deg, var(--accent2), var(--accent)); color:#0a1020}
+.ghost{background:rgba(255,255,255,.08); color:var(--text)}
+.warn{background:var(--warn); color:#111}
+button:disabled{opacity:.55; cursor:not-allowed}
+
+/* Accesibilidad: foco visible en teclas */
+button:focus-visible, .opt:focus-visible{
+  outline:3px solid rgba(30,144,255,.6);
+  outline-offset:2px;
+  border-radius:14px;
+}
+
+.row{display:grid; gap:16px; grid-template-columns:1fr}
+@media(min-width:900px){.row{grid-template-columns:1.1fr .9fr}}
+
+.question{font-size:clamp(18px,2.4vw,22px); font-weight:800; margin:6px 0}
+.q-es{color:var(--muted); font-size:14px; margin-top:2px}
+.category{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px}
+
+.options{display:grid; gap:12px; margin-top:12px}
+.opt{
+  display:flex; gap:10px; align-items:center; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+  padding:12px 14px; border-radius:12px; cursor:pointer; user-select:none; transition:transform .04s ease,border .2s, box-shadow .2s
+}
+.opt:hover{border-color:var(--accent); box-shadow:0 0 0 3px rgba(30,144,255,.12) inset}
+.opt:active{transform:scale(.99)}
+.opt.disabled{opacity:.6; pointer-events:none}
+.opt.correct{border-color:rgba(40,209,156,.9); box-shadow:0 0 0 3px rgba(40,209,156,.18) inset}
+.opt.wrong{border-color:rgba(255,107,107,.9); box-shadow:0 0 0 3px rgba(255,107,107,.15) inset}
+
+.status{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px}
+.card{background:var(--panel2); border:1px solid rgba(255,255,255,.06); border-radius:14px; padding:12px}
+.title-sm{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px}
+.value{font-size:20px; font-weight:900}
+
+.hint{color:var(--warn); font-size:14px; margin-top:8px}
+
+.footer{padding:10px 22px 18px; display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:12px}
+
+/* Resultado */
+.result h3{font-size:clamp(22px,3vw,28px); margin:0 0 8px}
+.grade{
+  font-size:clamp(26px,6vw,48px); font-weight:900; letter-spacing:1px;
+  background:linear-gradient(90deg,#fff,#c6f6ff); -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:0 8px 40px rgba(0,229,255,.2)
+}
+.stars{font-size:26px; color:gold}
+.pass{color:var(--ok); font-weight:900}
+.fail{color:var(--bad); font-weight:900}
